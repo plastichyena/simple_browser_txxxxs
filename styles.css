@@ -1,0 +1,514 @@
+/* BLOCK DROP — layout and look.
+   Contract: DESIGN.md §3 and §5. No transitions, animations or keyframes by design. */
+
+/* ---------- tokens ---------- */
+
+:root {
+  color-scheme: light dark;
+
+  --bg: #e9e7df;
+  --well: #f6f5f0;
+  --grid: #ebe8df;
+  --ink: #22211e;
+  --muted: #625f57;
+  --block: #2b2a26;
+  --line: #22211e;
+  --btn: #d9d6cc;
+  --btn-down: #bdb9ae;
+  --accent: #22211e;
+  --accent-ink: #f6f5f0;
+  --accent-down: #4a4842;
+  --scrim: rgba(233, 231, 223, 0.9);
+
+  --sans: system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", "Noto Sans Mono",
+    monospace;
+
+  /* geometry */
+  --gutter: 12px;
+  --gap: 8px;
+  --frame: 2px;
+  --side-w: 92px;
+  --pad-h: 60px;
+  --key: 52px;            /* key size in short landscape */
+  --cell-max: 36px;
+
+  /* space the touch pad takes from the well (portrait: below it) */
+  --rows-extra: calc(var(--pad-h) + var(--gap));
+  --cols-extra: 0px;
+
+  --vh: 100vh;
+  --pt: max(var(--gutter), env(safe-area-inset-top, 0px));
+  --pr: max(var(--gutter), env(safe-area-inset-right, 0px));
+  --pb: max(var(--gutter), env(safe-area-inset-bottom, 0px));
+  --pl: max(var(--gutter), env(safe-area-inset-left, 0px));
+
+  --avail-h: calc(var(--vh) - var(--pt) - var(--pb) - var(--rows-extra) - 2 * var(--frame));
+  --avail-w: calc(100vw - var(--pl) - var(--pr) - var(--side-w) - var(--gap)
+    - var(--cols-extra) - 2 * var(--frame));
+
+  --cell: min(var(--avail-h) / 20, var(--avail-w) / 10, var(--cell-max));
+  --ncell: min(var(--cell) * 0.8, (var(--side-w) - 14px) / 4);
+}
+
+@supports (height: 100dvh) {
+  :root { --vh: 100dvh; }
+}
+
+/* integer cells keep grid lines and gaps crisp; preview cells even so half-cell
+   centring stays on whole pixels */
+@supports (width: round(down, 10.5px, 1px)) {
+  :root {
+    --cell: round(down, min(var(--avail-h) / 20, var(--avail-w) / 10, var(--cell-max)), 1px);
+    --ncell: round(down, min(var(--cell) * 0.8, (var(--side-w) - 14px) / 4), 2px);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161615;
+    --well: #0d0d0c;
+    --grid: #1c1c1a;
+    --ink: #e8e6de;
+    --muted: #9b988e;
+    --block: #d8d5cb;
+    --line: #c9c6bc;
+    --btn: #2a2a27;
+    --btn-down: #403f3a;
+    --accent: #e8e6de;
+    --accent-ink: #161615;
+    --accent-down: #bdbab1;
+    --scrim: rgba(22, 22, 21, 0.9);
+  }
+}
+
+/* ---------- base ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html, body { margin: 0; height: 100%; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, p, dl, dd { margin: 0; }
+
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  margin: 0 2px;
+  padding: 1px 5px;
+  border: 1px solid var(--muted);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--well);
+  color: var(--ink);
+  font: 700 11px/1.3 var(--mono);
+  text-align: center;
+}
+
+/* ---------- app grid (portrait default) ---------- */
+
+.app {
+  height: var(--vh);
+  padding: var(--pt) var(--pr) var(--pb) var(--pl);
+  display: grid;
+  grid-template-columns: auto var(--side-w);
+  grid-template-rows: minmax(0, 1fr) var(--pad-h);
+  grid-template-areas:
+    "well side"
+    "pad  pad";
+  justify-content: center;
+  gap: var(--gap);
+}
+
+/* ---------- well ---------- */
+
+.well {
+  grid-area: well;
+  align-self: center;
+  width: calc(10 * var(--cell) + 2 * var(--frame));
+  height: calc(20 * var(--cell) + 2 * var(--frame));
+  border: var(--frame) solid var(--line);
+  background: var(--well);
+  touch-action: none;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(10, var(--cell));
+  grid-template-rows: repeat(20, var(--cell));
+  width: calc(10 * var(--cell));
+  height: calc(20 * var(--cell));
+  background-image:
+    linear-gradient(to right, var(--grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+}
+
+.cell.is-fill,
+.cell.is-cur {
+  background: var(--block);
+  box-shadow: inset 0 0 0 1px var(--well);
+}
+
+/* ---------- side panel ---------- */
+
+.side {
+  grid-area: side;
+  align-self: center;
+  height: calc(20 * var(--cell) + 2 * var(--frame));
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.title {
+  font: 700 15px/1.15 var(--mono);
+  letter-spacing: 0.02em;
+}
+
+.label,
+.stats dt {
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.next-frame {
+  width: calc(4 * var(--ncell) + 14px);
+  height: calc(2 * var(--ncell) + 14px);
+  margin-top: 3px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  background: var(--well);
+  overflow: hidden;
+}
+
+.next {
+  display: grid;
+  grid-template-columns: repeat(4, var(--ncell));
+  grid-template-rows: repeat(2, var(--ncell));
+}
+
+/* app.js draws rotation-0 cells at (x, y); centre each shape in the 4 x 2 box */
+.next[data-k="J"], .next[data-k="L"], .next[data-k="S"],
+.next[data-k="T"], .next[data-k="Z"] { transform: translateX(calc(var(--ncell) / 2)); }
+.next[data-k="O"] { transform: translateX(var(--ncell)); }
+.next[data-k="I"] { transform: translateY(calc(var(--ncell) / -2)); }
+
+.stats {
+  display: grid;
+  gap: 6px;
+}
+
+.stats dd,
+.num {
+  font: 700 18px/1.15 var(--mono);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.keys {
+  display: none;            /* shown on desktop */
+  gap: 5px;
+  font-size: 12px;
+}
+
+.keys div { display: flex; align-items: center; gap: 6px; }
+.keys dt { min-width: 5.2em; white-space: nowrap; }
+.keys dd { color: var(--muted); white-space: nowrap; }
+
+/* ---------- buttons ---------- */
+
+.btn {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 44px;
+  padding: 0 20px;
+  border: var(--frame) solid var(--line);
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn:active { background: var(--btn-down); }
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn-primary:active { background: var(--accent-down); }
+
+.btn:focus { outline: none; }
+.btn:focus-visible { outline: 3px solid var(--muted); outline-offset: 2px; }
+
+.pause-btn {
+  margin-top: auto;
+  width: 100%;
+  padding: 0 4px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+body:not([data-state="playing"]) .pause-btn { visibility: hidden; }
+
+/* ---------- overlays ---------- */
+
+.overlay {
+  grid-area: 1 / 1 / 2 / 3;   /* well + side */
+  z-index: 1;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px;
+  overflow: auto;
+  background: var(--scrim);
+}
+
+body[data-state="ready"] .overlay[data-overlay="ready"],
+body[data-state="paused"] .overlay[data-overlay="paused"],
+body[data-state="gameover"] .overlay[data-overlay="gameover"] { display: flex; }
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+  margin: auto;
+  padding: 18px 16px;
+  border: var(--frame) solid var(--line);
+  background: var(--well);
+  text-align: center;
+}
+
+.card-main,
+.card-help {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-main .btn { min-width: 9em; }
+
+.card-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.card-title.logo {
+  font: 700 22px/1.2 var(--mono);
+  letter-spacing: 0.02em;
+}
+
+.card-text,
+.pad-note,
+.card-hint { font-size: 13px; color: var(--muted); }
+
+.final { font-size: 13px; color: var(--muted); }
+.final .num { margin-left: 4px; color: var(--ink); font-size: 22px; }
+
+.new-best { font-weight: 700; }
+
+.help { border-collapse: collapse; font-size: 12px; }
+
+.help caption {
+  padding-bottom: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.help th {
+  padding: 2px 12px 2px 0;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.help td { padding: 2px 0; text-align: left; white-space: nowrap; }
+
+/* ---------- touch pad ---------- */
+
+.pad {
+  grid-area: pad;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  touch-action: none;
+}
+
+.pad-group {
+  display: flex;
+  gap: 6px;
+  touch-action: none;
+}
+
+.pad-move { flex: 3 1 0; }
+.pad-act { flex: 2 1 0; }
+
+.key {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.2;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.key svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.key:active,
+.key.is-down { background: var(--btn-down); }
+
+.key:focus { outline: none; }
+
+body:not([data-state="playing"]) .key { color: var(--muted); }
+
+/* touch-only devices: drop the one-line Enter hints (the key table stays) */
+@media (hover: none) and (pointer: coarse) and (not (any-pointer: fine)) {
+  .card-hint { display: none; }
+}
+
+/* ---------- short / small screens ---------- */
+
+@media (max-height: 600px) {
+  .side { gap: 8px; }
+  .title { font-size: 13px; }
+  .stats { gap: 4px; }
+  .stats dd, .side .num { font-size: 16px; }
+  .card { gap: 10px; padding: 14px 12px; }
+  .card-main, .card-help { gap: 8px; }
+  .card-title { font-size: 19px; }
+}
+
+@media (min-width: 480px) {
+  :root { --side-w: 132px; }
+}
+
+/* ---------- short landscape: [move] well side [act] ---------- */
+
+@media (orientation: landscape) and (max-height: 520px) {
+  :root {
+    --gutter: 8px;
+    --side-w: 92px;
+    --rows-extra: 0px;
+    --cols-extra: calc(5 * var(--key) + 3 * 6px + 2 * var(--gap));
+  }
+
+  .app {
+    grid-template-columns: 1fr auto var(--side-w) 1fr;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "padl well side padr";
+  }
+
+  .pad { display: contents; }
+  .pad-move { grid-area: padl; justify-self: start; align-self: end; }
+  .pad-act { grid-area: padr; justify-self: end; align-self: end; }
+  .pad-move, .pad-act { flex: none; }
+  .key { flex: none; width: var(--key); height: var(--key); }
+
+  .overlay { grid-area: 1 / 1 / 2 / 5; }
+
+  .title { display: none; }
+  .side { gap: 6px; }
+  .stats { gap: 2px; }
+  .stats dd, .side .num { font-size: 14px; }
+  .label, .stats dt { font-size: 10px; }
+  .pause-btn { min-height: 40px; font-size: 12px; }
+
+  .card { flex-direction: row; align-items: center; gap: 28px; }
+}
+
+/* ---------- desktop: mouse + keyboard, no touch pad ---------- */
+
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  :root {
+    --gutter: 16px;
+    --side-w: 156px;
+    --rows-extra: 0px;
+    --cols-extra: 0px;
+  }
+
+  .app {
+    grid-template-columns: auto var(--side-w);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "well side";
+  }
+
+  .pad, .pad-note { display: none; }
+  .overlay { grid-area: 1 / 1 / 2 / 3; }
+
+  .title { display: block; font-size: 18px; }
+  .keys { display: grid; }
+  .card { flex-direction: column; gap: 14px; }
+}
+
+/* ---------- no script ---------- */
+
+.noscript {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 2;
+  padding: 12px;
+  background: var(--ink);
+  color: var(--bg);
+  text-align: center;
+}

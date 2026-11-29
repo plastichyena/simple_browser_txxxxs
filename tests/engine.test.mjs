@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { COLUMNS, ROWS, Game, pieceCells } from "../engine.js";
+import { COLUMNS, ROWS, Game, landingY, pieceCells } from "../engine.js";
 
 const types = [..."IJLOSTZ"];
 
@@ -161,6 +161,33 @@ test("manual drops award only the distance traveled and land on the first obstac
   assert.equal(occupied(game), 9);
 });
 
+test("the landing row matches a hard drop at the wall without changing the board or active piece", () => {
+  const game = started();
+  place(game, "I", -2, 3, 1); // The rotated piece occupies column zero.
+  game.board[8][1] = "J";
+  assert.equal(landingY(game.board, game.active), ROWS - 4);
+
+  game.board[12][0] = "S";
+  const before = JSON.stringify(game);
+  const y = landingY(game.board, game.active);
+  assert.equal(y, 8);
+  assert.equal(JSON.stringify(game), before);
+
+  game.hardDrop();
+  assert.deepEqual(game.board.slice(y, y + 5).map(row => row[0]), ["I", "I", "I", "I", "S"]);
+  assert.equal(game.score, 10);
+});
+
+test("a resting piece projects to its current row and hard drops for zero points", () => {
+  const game = started();
+  place(game, "O", 4, ROWS - 2);
+  assert.equal(landingY(game.board, game.active), game.active.y);
+  game.hardDrop();
+  assert.equal(game.score, 0);
+  assert.equal(occupied(game), 4);
+  assert.equal(game.board[ROWS - 1][5], "O");
+});
+
 function prepareClear(game, rows) {
   for (const y of rows) {
     game.board[y].fill("J");
@@ -209,9 +236,9 @@ test("ten lines advance the level, speed up gravity and use the pre-clear level 
   assert.equal(game.score, 120);
 });
 
-test("gravity starts at 850 ms, follows the level curve and bottoms out at 90 ms", () => {
+test("gravity starts at 1000 ms, follows the level curve and bottoms out at 90 ms", () => {
   const game = started();
-  for (const [cleared, delay] of [[0, 850], [9, 850], [10, 723], [20, 614], [140, 90], [250, 90]]) {
+  for (const [cleared, delay] of [[0, 1000], [9, 1000], [10, 723], [20, 614], [140, 90], [250, 90]]) {
     game.lines = cleared;
     assert.equal(game.gravityMs, delay);
   }

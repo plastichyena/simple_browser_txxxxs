@@ -20,6 +20,15 @@
   --accent-down: #4a4842;
   --scrim: rgba(233, 231, 223, 0.9);
 
+  /* piece palette, DESIGN.md §5.1 (original; each >= 3:1 on --well) */
+  --p-i: #bd4a3c;
+  --p-j: #2e7d84;
+  --p-l: #6f5a43;
+  --p-o: #3f5fa0;
+  --p-s: #a07a12;
+  --p-t: #587a2e;
+  --p-z: #7e4a8a;
+
   --sans: system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
     "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", "Noto Sans Mono",
@@ -80,6 +89,14 @@
     --accent-ink: #161615;
     --accent-down: #bdbab1;
     --scrim: rgba(22, 22, 21, 0.9);
+
+    --p-i: #e5786a;
+    --p-j: #5ab5ba;
+    --p-l: #b8a184;
+    --p-o: #86a2e0;
+    --p-s: #d6b044;
+    --p-t: #88bf74;
+    --p-z: #bd8cc7;
   }
 }
 
@@ -168,10 +185,25 @@ kbd {
   background-size: var(--cell) var(--cell);
 }
 
+/* app.js sets data-piece on every occupied or ghost cell (DESIGN.md §3.1);
+   without it a block falls back to the single ink colour */
+.cell[data-piece="I"] { --piece: var(--p-i); }
+.cell[data-piece="J"] { --piece: var(--p-j); }
+.cell[data-piece="L"] { --piece: var(--p-l); }
+.cell[data-piece="O"] { --piece: var(--p-o); }
+.cell[data-piece="S"] { --piece: var(--p-s); }
+.cell[data-piece="T"] { --piece: var(--p-t); }
+.cell[data-piece="Z"] { --piece: var(--p-z); }
+
 .cell.is-fill,
 .cell.is-cur {
-  background: var(--block);
+  background: var(--piece, var(--block));
   box-shadow: inset 0 0 0 1px var(--well);
+}
+
+/* landing ghost: 2 px outline inside the usual 1 px gap, empty centre */
+.cell.is-ghost {
+  box-shadow: inset 0 0 0 1px var(--well), inset 0 0 0 3px var(--piece, var(--block));
 }
 
 /* ---------- side panel ---------- */
@@ -272,12 +304,24 @@ kbd {
 .btn:focus { outline: none; }
 .btn:focus-visible { outline: 3px solid var(--muted); outline-offset: 2px; }
 
+/* the one pause control; touch layouts: under the title, top right of the well */
 .pause-btn {
-  margin-top: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   width: 100%;
   padding: 0 4px;
   font-size: 13px;
   white-space: nowrap;
+}
+
+.pause-btn svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
 }
 
 body:not([data-state="playing"]) .pause-btn { visibility: hidden; }
@@ -472,7 +516,7 @@ body:not([data-state="playing"]) .key { color: var(--muted); }
   .stats { gap: 2px; }
   .stats dd, .side .num { font-size: 14px; }
   .label, .stats dt { font-size: 10px; }
-  .pause-btn { min-height: 40px; font-size: 12px; }
+  .pause-btn { font-size: 12px; }
 
   .card { flex-direction: row; align-items: center; gap: 28px; }
 }
@@ -498,6 +542,7 @@ body:not([data-state="playing"]) .key { color: var(--muted); }
 
   .title { display: block; font-size: 18px; }
   .keys { display: grid; }
+  .pause-btn { order: 1; margin-top: auto; }   /* keyboard users have P/Esc */
   .card { flex-direction: column; gap: 14px; }
 }
 

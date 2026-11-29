@@ -36,19 +36,39 @@ documented reason, **MAY** = optional.
 - R8 Keyboard hints are shown in the UI (start screen always; side panel on
   desktop).
 
+### 1.1a Follow-up 2026-11-29 (user-approved, MUST)
+
+- R9 Piece colours: each of the seven pieces has its own flat colour, the same
+  whether falling, locked or in the つぎ preview; light and dark palettes (§5.1).
+  The colours MUST NOT follow any existing game's piece-colour assignment (R3).
+- R10 Quiet landing ghost: the cells where the falling piece would come to rest
+  (same rule as hard drop) are outlined in that piece's colour, no fill, no
+  motion. Ghost cells covered by the falling piece itself are not marked.
+- R11 Slower start: level 1 gravity is 1000 ms per row (was 850 ms). Level 2 and
+  above are unchanged (§2).
+- R12 Discoverable pause on phones: the one existing pause button stays the only
+  pause control, keeps `data-action="pause"`, and is visible the whole time the
+  state is `playing`. On touch layouts it sits at the top of the side panel with a
+  pause icon and the 一時停止 label, at least 44 × 44 px. R7 still holds
+  (320 × 480 portrait, 568 × 260 landscape).
+
+Still in force: R4 (no animation, sound or effects) and flat styling.
+
 ### 1.2 Non-goals (do not add without a user request)
 
-Hold piece, ghost/shadow piece, more than one preview, T-spin/combo/back-to-back
-bonuses, lock-delay resets, swipe gestures, sound, vibration, themes, online
-rankings, PWA/service worker, settings screen.
+Hold piece, more than one preview, T-spin/combo/back-to-back bonuses, lock-delay
+resets, swipe gestures, sound, vibration, themes, online rankings, PWA/service
+worker, settings screen. (The ghost piece was a non-goal until the user requested
+it on 2026-11-29; see R10.)
 
 ---
 
 ## 2. Game rules contract — owner: Astra (`engine.js`)
 
-Mirrors `engine.js` as read on 2026-11-29 12:07. Astra owns these numbers; if the
-engine changes, Astra notes it in `.qa/notes-for-ui.md` (§9) and this table is
-updated.
+Mirrors `engine.js` as read on 2026-11-29 12:07, plus the agreed 2026-11-29
+follow-up (R11 gravity, R10 landing rule), which Astra implements. Astra owns
+these numbers; if the engine changes, Astra notes it in `.qa/notes-for-ui.md`
+(§9) and this table is updated.
 
 | Item | Rule |
 |---|---|
@@ -58,7 +78,8 @@ updated.
 | Spawn | rotation 0, `x = floor((10 − maskSize) / 2)`, `y = 0`; if it does not fit → `gameover` |
 | Move | one column left/right if it fits |
 | Rotate | clockwise only, inside the piece's square; x is clamped back inside the walls; fails if blocked by locked cells |
-| Gravity | `max(90, round(850 × 0.85^(level − 1)))` ms per row |
+| Gravity | level 1: **1000 ms** per row (follow-up R11; was 850). Level ≥ 2 unchanged: `max(90, round(850 × 0.85^(level − 1)))` ms → 723, 614, 522, 444 … 103 at level 14, 90 from level 15 |
+| Landing (ghost) | display only, no rule effect: the active piece moved straight down while it fits, i.e. exactly where `hardDrop()` would lock it. Whether app.js computes it or the engine exposes a helper is Astra's choice |
 | Lock | immediately when a gravity step or soft-drop step cannot move down (no lock delay) |
 | Soft drop | one row, +1 point per row moved |
 | Hard drop | drop to rest, +2 points per row, lock immediately |
@@ -89,8 +110,8 @@ must be served over http(s); `file://` will not run the game.
 |---|---|
 | `body[data-state]` | Set to the engine state: `ready` \| `playing` \| `paused` \| `gameover`. HTML ships `ready`. CSS shows/hides overlays and the pause button from this alone. |
 | `#board` | On init, fill with exactly **200** `<div class="cell">` (row-major, index = `row * 10 + col`, top-left first). |
-| `#board .cell` | Set `className` to `cell` (empty), `cell is-fill` (locked block) or `cell is-cur` (falling piece). Nothing else is needed for drawing. |
-| `#next` | On init, fill with **8** `<div class="cell">` (4 columns × 2 rows). For the next piece, mark `cell is-fill` at index `y * 4 + x` for each `[x, y]` of `pieceCells(next, 0)` with `y < 2`; others `cell`. Set `#next[data-k]` to the piece letter (`I J L O S T Z`); CSS centres the shape from that. Empty preview on `ready` (no `data-k`). |
+| `#board .cell` | Set `className` to `cell` (empty), `cell is-fill` (locked block), `cell is-cur` (falling piece) or `cell is-ghost` (landing ghost, R10). **Every** `is-fill` and `is-cur` cell also carries `data-piece` = its piece letter (`I J L O S T Z`; locked cells use the letter stored in `game.board`). Ghost: the active piece's landing cells (§2) that are not also `is-cur` get `cell is-ghost` and `data-piece` = the active piece's letter; so no ghost cells while the piece is already resting or when there is no active piece. A cell has at most one of `is-fill` / `is-cur` / `is-ghost`. Empty cells: remove `data-piece`. CSS paints colour only from `is-fill` / `is-cur` / `is-ghost` + `data-piece`, and falls back to the old single block colour if `data-piece` is missing. |
+| `#next` | On init, fill with **8** `<div class="cell">` (4 columns × 2 rows). For the next piece, mark `cell is-fill` with `data-piece` = the letter at index `y * 4 + x` for each `[x, y]` of `pieceCells(next, 0)` with `y < 2`; others `cell` with no `data-piece`. Set `#next[data-k]` to the piece letter (`I J L O S T Z`); CSS centres the shape from that. Empty preview on `ready` (no `data-k`). |
 | `#score` `#lines` `#level` | `textContent` = plain integer (no separators). |
 | `#best` | Best score, persisted in `localStorage` key `blockdrop.best` (wrap every access in try/catch; works without storage). |
 | `#final-score` | Final score, set when entering `gameover`. |
@@ -109,7 +130,7 @@ Do not use `setAttribute('style', …)` or inline `style=""` (blocked by CSP);
 | `start` | button in ready overlay | `click` | start game (only from `ready`) |
 | `resume` | button in pause overlay | `click` | resume |
 | `restart` | buttons in pause and game-over overlays | `click` | start a new game |
-| `pause` | side-panel button (visible only while playing) | `click` | pause |
+| `pause` | `button.pause-btn` in the side panel: the only pause button, visible whenever the state is `playing` (hidden under the overlays otherwise). Its position (top of the side panel on touch layouts, bottom on desktop) and its icon are pure HTML/CSS (R12) | `click` | pause (binding unchanged by the follow-up) |
 | `left` `right` | touch pad | `pointerdown` … `pointerup`/`pointercancel`/`lostpointercapture` | move, with hold-repeat (§4) |
 | `down` | touch pad | same as above | soft drop, with hold-repeat |
 | `drop` | touch pad | `pointerdown` | hard drop (once per press) |
@@ -158,13 +179,25 @@ on state change (no per-frame DOM rewrite needed).
 
 ## 5. Visual spec — owner: UI (informative for reviewers)
 
-- Monochrome classic: warm paper background, dark ink blocks; dark scheme via
-  `prefers-color-scheme: dark`. All blocks (locked, falling, preview) share one
-  colour; a 1 px gap separates cells; faint grid lines in the well.
+- Classic and flat: warm paper background, ink frame and text, monochrome chrome;
+  dark scheme via `prefers-color-scheme: dark`. Blocks are flat fills in their
+  piece colour (§5.1; locked, falling and preview alike); a 1 px well-coloured gap
+  separates cells; faint grid lines in the well. No gradients, bevels, shadows
+  or glow.
+- Landing ghost (R10): a 2 px outline in the piece colour, inset inside the same
+  1 px gap, with a transparent centre (grid lines show through). Nothing else
+  changes on it: no fill, no blinking.
 - System fonts only (Japanese sans stack, monospace for numbers/title).
-- Portrait: well on the left, side panel on the right (title, つぎ, スコア, ライン,
-  レベル, ハイスコア, 一時停止), touch pad below: `[左][下][右]  [落とす][回転]`
+- Portrait: well on the left, side panel on the right (title, 一時停止, つぎ,
+  スコア, ライン, レベル, ハイスコア), touch pad below: `[左][下][右]  [落とす][回転]`
   (move cluster under the left thumb, rotate at the far right).
+- Pause button (R12): the side panel's full width, ≥ 44 px tall, two-bar pause
+  icon + 一時停止. On touch layouts it is directly under the title (portrait) or
+  first in the panel (short landscape, where the title is hidden), i.e. at the
+  top right of the well where phone players look for it, and away from the pad
+  so it is not hit while playing. Desktop keeps it at the bottom of the panel.
+  Hidden (`visibility`) in every state but `playing`, where the overlays cover the
+  panel anyway.
 - Short landscape (`max-height: 520px`): `[左][下][右] | well | side | [落とす][回転]`.
 - Desktop (`hover: hover` and `pointer: fine`, no coarse pointer): touch pad
   hidden, key list shown in the side panel.
@@ -179,6 +212,30 @@ on state change (no per-frame DOM rewrite needed).
   selection or long-press callout; no pull-to-refresh (`overscroll-behavior`).
 - No `transition`, `animation` or `@keyframes` anywhere. Press feedback is an
   instant `:active` colour change only.
+
+### 5.1 Piece palette (R9)
+
+Muted, earthy, original tones chosen for this game. The assignment deliberately
+differs from any existing game's piece colours (R3). Tokens `--p-i` … `--p-z` in
+`styles.css`; contrast is against the well background.
+
+| Piece | Light (well `#f6f5f0`) | Dark (well `#0d0d0c`) |
+|---|---|---|
+| I | brick `#bd4a3c` (4.6:1) | `#e5786a` (6.7:1) |
+| J | teal `#2e7d84` (4.4:1) | `#5ab5ba` (8.1:1) |
+| L | umber `#6f5a43` (6.0:1) | `#b8a184` (7.8:1) |
+| O | slate blue `#3f5fa0` (5.7:1) | `#86a2e0` (7.7:1) |
+| S | ochre `#a07a12` (3.6:1) | `#d6b044` (9.4:1) |
+| T | moss `#587a2e` (4.5:1) | `#88bf74` (9.0:1) |
+| Z | plum `#7e4a8a` (6.0:1) | `#bd8cc7` (7.2:1) |
+
+Every colour is ≥ 3:1 against the well (WCAG 1.4.11 for graphics), so a 2 px
+ghost outline stays visible. The closest pair is O/Z (OKLab distance 0.11 light,
+0.09 dark), so the seven stay distinguishable for typical colour vision. Shapes,
+not colours, carry the game information, so colour-vision differences do not
+block play.
+A cell with `is-fill` / `is-cur` / `is-ghost` but no `data-piece` falls back to
+the old ink block colour.
 
 ---
 
@@ -222,7 +279,10 @@ Engine (Node, no DOM) — owner: Astra
 - E3 `move` blocked by both walls and by locked cells; returns `false` when blocked.
 - E4 `rotate` cycles four orientations back to the start; O unchanged; wall clamp
   at both walls; blocked rotation leaves the piece unchanged.
-- E5 Gravity table per §2 (level 1 = 850 ms, floor 90 ms).
+- E5 Gravity table per §2 (level 1 = 1000 ms, level 2 = 723 ms, level 3 = 614 ms,
+  floor 90 ms from level 15).
+- E11 (SHOULD, if the engine exposes a landing helper) the landing position equals
+  where `hardDrop()` locks the same piece, including next to walls and overhangs.
 - E6 Clearing 1/2/3/4 rows scores 40/100/300/1200 × level and removes exactly those rows.
 - E7 Level increases every 10 lines; gravity speeds up accordingly.
 - E8 Soft drop +1/row; hard drop +2/row and locks at once.
@@ -239,6 +299,14 @@ verifies layout items independently)
   playing via both buttons and keys (Enter, P/Esc).
 - U3 `#board` has 200 `.cell`, `#next` has 8; after start exactly 4 `is-cur` cells
   and `#next[data-k]` is set; stats update after a line clear.
+- U3a Colours and ghost (R9, R10): every `is-cur` cell has `data-piece` =
+  `game.active.type`; every `is-fill` board cell's `data-piece` equals
+  `game.board[row][col]`; every `#next .is-fill` has `data-piece` = `data-k`; no
+  empty cell has `data-piece`. Ghost cells = the hard-drop landing cells minus the
+  `is-cur` cells (so 4 − overlap; 0 when resting), all with the active letter; no
+  cell carries two of `is-fill` / `is-cur` / `is-ghost`. Computed colours: the
+  seven letters give seven different block backgrounds; a ghost cell's background
+  is transparent and its outline uses the same letter's colour.
 - U4 Keyboard: every key in §4 works; arrows/Space do not scroll the page; holding
   ← repeats; a mouse-clicked button does not react to a later Space.
 - U5 Touch (real or emulated touch): tap ←/→/回転/落とす act once; holding ← repeats
@@ -249,7 +317,10 @@ verifies layout items independently)
   no page scroll (`scrollHeight ≤ innerHeight`, `scrollWidth ≤ innerWidth`);
   well fully visible with 1:2 aspect and integer cell ≥ 12 px; every pad button
   ≥ 44×44 px, inside the viewport and not overlapping the well; overlay buttons
-  fully visible; no clipped stat text.
+  fully visible; no clipped stat text. While playing, the pause button is visible,
+  ≥ 44×44 px, inside the viewport, not clipped by the side panel, clear of the well
+  and pad keys, its label on one line, and (touch layouts) in the top half of the
+  side panel.
 - U7 No motion: `document.getAnimations().length === 0` during play and after a
   line clear; computed `transition-duration` is `0s` on buttons.
 - U8 Leaving the tab while playing pauses the game.
@@ -270,6 +341,28 @@ Windows host (only emulated sizes); real multi-touch on physical devices.
 - UI → Astra: §10 below.
 
 ## 10. Status / notes for Astra
+
+### 10.1 Current: follow-up 2026-11-29 (colours, ghost, slower start, pause)
+
+Fixed contract (agreed with the user; Astra owns `app.js`, `engine.js`, tests,
+README):
+
+- **app.js:** add `data-piece="I|J|L|O|S|T|Z"` to every occupied `#board` cell
+  (`is-fill` and `is-cur`) and every `is-fill` `#next` cell; remove it from empty
+  cells. Mark the non-overlapping landing cells `cell is-ghost` with the active
+  piece's `data-piece` (§3.1). Keep `is-fill` / `is-cur` and the existing `pause`
+  action exactly as they are.
+- **engine.js:** level 1 gravity 850 → 1000 ms; level 2+ unchanged (§2, E5).
+- **UI (done in `index.html` / `styles.css`):** piece palette and ghost outline
+  keyed on `data-piece`; the same pause button gets an icon and moves to the top of
+  the side panel on touch layouts. No change to ids, `data-action`s or events.
+- README: the rules text may mention the ghost and colours if you want; not
+  required by the UI.
+
+### 10.2 Historical: initial release (before the follow-up)
+
+The entries below record the first release and its verification. They are kept
+as-is for reference and were not re-run for the follow-up unless §10.1 says so.
 
 - 2026-11-29: DESIGN.md, `index.html`, `styles.css` written to this contract.
   Contract mirrors `engine.js` as of 12:07; state names are the engine's.
@@ -292,10 +385,13 @@ Windows host (only emulated sizes); real multi-touch on physical devices.
   - U7: `getAnimations()` = 0 and `transition-duration` 0s in every state.
   - U4: arrows/Space don't scroll; Space after clicking スタート or つづける
     hard-drops (no re-activation); Tab skips pad/pause and reaches overlay buttons.
-- **Open for Astra (app.js), found by the check above:** desktop, mouse-click
-  一時停止 → press Enter → game stays paused (Enter's native-activation branch
-  sees the focused, now-hidden pause button). See the rule added to §3.2.
-  P/Esc and the つづける button still work, so this is minor.
+- **Resolved by Astra (app.js), per `.qa/notes-for-ui.md`:** desktop, mouse-click
+  一時停止 → press Enter now resumes. app.js clears focus on state transitions and
+  defers Enter only for buttons inside the visible overlay (the §3.2 rule); the
+  mouse-pause/Enter regression passed in Astra's integrated keyboard run (not
+  re-run by the UI owner).
 - Not verified by the UI owner: real iOS Safari (not available on this Windows
-  host), real devices and multi-touch, Firefox. Astra's Android emulator and
-  HTTPS runs cover Android Chrome.
+  host), real devices and multi-touch, Firefox. Android: Astra verified only real
+  Windows Chrome 158 with mobile viewport emulation and trusted touch events;
+  native Android and physical handsets are unverified (the installed x86 Android
+  images exited before boot and the host's emulator acceleration is unavailable).

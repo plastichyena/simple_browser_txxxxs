@@ -1,4 +1,4 @@
-import { COLUMNS, ROWS, Game, pieceCells } from "./engine.js";
+import { COLUMNS, ROWS, Game, landingY, pieceCells } from "./engine.js";
 
 const game = new Game();
 const board = document.getElementById("board");
@@ -41,27 +41,41 @@ function showNumber(element, value) {
   if (element.textContent !== text) element.textContent = text;
 }
 
-function paint(cells, classes) {
+function paint(cells, tiles) {
   cells.forEach((cell, index) => {
-    if (cell.className !== classes[index]) cell.className = classes[index];
+    const tile = tiles[index];
+    const className = tile ? `cell ${tile.kind}` : "cell";
+    if (cell.className !== className) cell.className = className;
+    if (cell.dataset.piece === tile?.type) return;
+    if (tile) cell.dataset.piece = tile.type;
+    else delete cell.dataset.piece;
   });
 }
 
 function render() {
-  const classes = game.board.flat().map(type => type ? "cell is-fill" : "cell");
+  const tiles = game.board.flat().map(type => type && { type, kind: "is-fill" });
   if (game.active) {
     const { type, rotation, x, y } = game.active;
-    for (const [dx, dy] of pieceCells(type, rotation)) {
-      classes[(y + dy) * COLUMNS + x + dx] = "cell is-cur";
+    const offsets = pieceCells(type, rotation);
+    for (const [dx, dy] of offsets) {
+      tiles[(y + dy) * COLUMNS + x + dx] = { type, kind: "is-cur" };
+    }
+    if (game.state === "playing") {
+      const landing = landingY(game.board, game.active);
+      for (const [dx, dy] of offsets) {
+        tiles[(landing + dy) * COLUMNS + x + dx] ??= { type, kind: "is-ghost" };
+      }
     }
   }
-  paint(boardCells, classes);
+  paint(boardCells, tiles);
 
   if ((next.dataset.k || null) !== game.next) {
-    const preview = Array(8).fill("cell");
+    const preview = Array(8).fill(null);
     if (game.next) {
       next.dataset.k = game.next;
-      for (const [x, y] of pieceCells(game.next)) preview[y * 4 + x] = "cell is-fill";
+      for (const [x, y] of pieceCells(game.next)) {
+        preview[y * 4 + x] = { type: game.next, kind: "is-fill" };
+      }
     } else {
       delete next.dataset.k;
     }

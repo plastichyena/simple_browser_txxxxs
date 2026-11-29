@@ -31,6 +31,20 @@ export function pieceCells(type, rotation = 0) {
   return shapes[type][rotation];
 }
 
+function fits(board, { type, x, y, rotation }) {
+  return pieceCells(type, rotation).every(([dx, dy]) => {
+    const col = x + dx;
+    const row = y + dy;
+    return col >= 0 && col < COLUMNS && row >= 0 && row < ROWS && board[row][col] === null;
+  });
+}
+
+export function landingY(board, piece) {
+  let y = piece.y;
+  while (fits(board, { ...piece, y: y + 1 })) y++;
+  return y;
+}
+
 function emptyRows(count) {
   return Array.from({ length: count }, () => Array(COLUMNS).fill(null));
 }
@@ -54,6 +68,7 @@ export class Game {
   }
 
   get gravityMs() {
+    if (this.level === 1) return 1000;
     return Math.max(90, Math.round(850 * 0.85 ** (this.level - 1)));
   }
 
@@ -83,7 +98,7 @@ export class Game {
     const x = Math.floor((COLUMNS - masks[type].length) / 2);
     const piece = { type, x, y: 0, rotation: 0 };
     this.next = this.#drawPiece();
-    if (this.#fits(piece)) {
+    if (fits(this.board, piece)) {
       this.active = piece;
     } else {
       this.active = null;
@@ -91,16 +106,8 @@ export class Game {
     }
   }
 
-  #fits({ type, x, y, rotation }) {
-    return pieceCells(type, rotation).every(([dx, dy]) => {
-      const col = x + dx;
-      const row = y + dy;
-      return col >= 0 && col < COLUMNS && row >= 0 && row < ROWS && this.board[row][col] === null;
-    });
-  }
-
   #place(piece) {
-    if (!this.#fits(piece)) return false;
+    if (!fits(this.board, piece)) return false;
     this.active = piece;
     return true;
   }
@@ -140,10 +147,9 @@ export class Game {
 
   hardDrop() {
     if (this.state !== "playing") return false;
-    const piece = { ...this.active };
-    while (this.#fits({ ...piece, y: piece.y + 1 })) piece.y++;
-    this.score += 2 * (piece.y - this.active.y);
-    this.active = piece;
+    const y = landingY(this.board, this.active);
+    this.score += 2 * (y - this.active.y);
+    this.active = { ...this.active, y };
     this.#lock();
     return true;
   }

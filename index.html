@@ -22,6 +22,7 @@
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
   <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3v12M6 9.5l6 6 6-6M5 20.5h14"/></symbol>
   <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 1-7 7M2 12l3-3 3 3"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></symbol>
 </svg>
 
 <div class="app">
@@ -32,6 +33,8 @@
 
   <aside class="side">
     <h1 class="title">BLOCK DROP</h1>
+
+    <button class="btn pause-btn" type="button" data-action="pause" tabindex="-1"><svg aria-hidden="true"><use href="#i-pause"/></svg><span>一時停止</span></button>
 
     <section class="next-box" aria-labelledby="l-next">
       <h2 id="l-next" class="label">つぎ</h2>
@@ -52,8 +55,6 @@
       <div><dt><kbd>Space</kbd></dt><dd>落とす</dd></div>
       <div><dt><kbd>P</kbd><kbd>Esc</kbd></dt><dd>一時停止</dd></div>
     </dl>
-
-    <button class="btn pause-btn" type="button" data-action="pause" tabindex="-1">一時停止</button>
   </aside>
 
   <section class="overlay" data-overlay="ready" aria-labelledby="t-ready">
